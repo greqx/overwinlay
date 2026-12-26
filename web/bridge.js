@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Greg
 // Host side of the widget bridge: widgets talk to it through window.postMessage
 // (their SDK is served at https://overwinlay.local/overwinlay.js).
 function createBridge(webview, handlers) {

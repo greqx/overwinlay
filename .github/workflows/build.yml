@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Greg
 name: Build
 
 on:
@@ -24,7 +25,8 @@ jobs:
         with:
           fetch-depth: 0 # full history and tags for the release notes
 
-      # Tag v0.2.0 gives 0.2.0, everything else builds the default version.
+      # The tag is the version, verbatim: v1.0 gives 1.0 everywhere. The setup
+      # file's version info needs x.y.z, so that one is padded separately.
       - name: Resolve version
         id: version
         shell: pwsh
@@ -32,13 +34,16 @@ jobs:
           $version = $env:DEFAULT_VERSION
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $version = $env:GITHUB_REF_NAME -replace '^v', ''
-            $version = $version -replace '[^0-9.].*$', ''
-            $parts = @($version.Split('.') | Where-Object { $_ -ne '' })
-            while ($parts.Count -lt 3) { $parts += '0' }
-            $version = ($parts[0..2] -join '.')
           }
+          $numeric = $version -replace '[^0-9.].*$', ''
+          $parts = @($numeric.Split('.') | Where-Object { $_ -ne '' })
+          if ($parts.Count -eq 0) { $parts = @('0') }
+          while ($parts.Count -lt 3) { $parts += '0' }
+          if ($parts.Count -gt 4) { $parts = $parts[0..3] }
+          $info = $parts -join '.'
           "version=$version" >> $env:GITHUB_OUTPUT
-          "Building version $version"
+          "winversion=$info" >> $env:GITHUB_OUTPUT
+          "Building version $version (setup version info $info)"
 
       - name: Set up MinGW toolchain
         uses: msys2/setup-msys2@v2
@@ -91,7 +96,7 @@ jobs:
             "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
           ) | Where-Object { Test-Path $_ } | Select-Object -First 1
           if (-not $iscc) { throw "ISCC.exe not found" }
-          & $iscc "/DMyAppVersion=${{ steps.version.outputs.version }}" "installer/overwinlay.iss"
+          & $iscc "/DMyAppVersion=${{ steps.version.outputs.version }}" "/DMyAppVersionInfo=${{ steps.version.outputs.winversion }}" "installer/overwinlay.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC exited with code $LASTEXITCODE" }
           Get-ChildItem dist | Select-Object Name, Length
 
@@ -131,7 +136,7 @@ jobs:
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          name: Overwinlay ${{ steps.version.outputs.version }}
+          # No name: the release is titled with the tag itself (v1.0, not 1.0.0).
           body_path: release-notes.md
           files: dist/Overwinlay-${{ steps.version.outputs.version }}-setup.exe
           prerelease: ${{ contains(github.ref_name, '-') }}

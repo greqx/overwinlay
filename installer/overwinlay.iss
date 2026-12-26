@@ -1,8 +1,12 @@
+; Copyright (c) 2026 Greg
 ; Inno Setup script for Overwinlay.
 ; Build the app first (cmake --build build), then compile this file with Inno Setup 6:
 ;   ISCC.exe /DMyAppVersion=0.1.0 installer\overwinlay.iss
 ; Result: dist\Overwinlay-0.1.0-setup.exe
-; /DMyAppVersion overrides the default version below (expected form: x.y.z).
+; /DMyAppVersion overrides the default version below and is used as is (the
+; installer shows exactly what you pass, e.g. 1.0).
+; /DMyAppVersionInfo is the numeric x.y.z value for the setup file's version
+; info; it defaults to MyAppVersion.
 
 #define MyAppName "Overwinlay"
 #define MyAppExeName "overwinlay.exe"
@@ -11,13 +15,17 @@
   #define MyAppVersion "0.1.0"
 #endif
 
+#ifndef MyAppVersionInfo
+  #define MyAppVersionInfo MyAppVersion
+#endif
+
 [Setup]
 AppId={{7D2E4C1A-9B6F-4E3D-8A5C-1F0B7E9D2A64}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppName}
-VersionInfoVersion={#MyAppVersion}.0
+VersionInfoVersion={#MyAppVersionInfo}
 VersionInfoDescription=Overwinlay Setup
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}

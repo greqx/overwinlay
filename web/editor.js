@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Greg
 // Widget layer on the sheet + the Tab "arrange" panel.
 function createEditor(webview) {
   const layer = document.getElementById('widgets');

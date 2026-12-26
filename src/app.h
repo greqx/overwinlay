@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Greg
 #pragma once
 
 constexpr int kHotkeyToggle = 1;

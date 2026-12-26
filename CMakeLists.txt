@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Greg
 cmake_minimum_required(VERSION 3.20)
 project(overwinlay LANGUAGES CXX RC)
 

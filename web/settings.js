@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Greg
 // Ctrl+, dialog: toggle shortcut, blur strength, launch at startup.
 function createSettings(webview) {
   const panel = document.getElementById('settings-panel');

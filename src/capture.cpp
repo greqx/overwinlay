@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Greg
 #include "capture.h"
 #include "com_ptr.h"
 

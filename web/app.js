@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Greg
 const bg = document.getElementById('bg');
 const webview = window.chrome && window.chrome.webview;
 const editor = createEditor(webview);

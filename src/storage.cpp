@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Greg
 #include "storage.h"
 
 #include "util.h"

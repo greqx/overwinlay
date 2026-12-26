@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Greg
 // SDK for widgets. Include it in a widget page with:
 //   <script src="https://overwinlay.local/overwinlay.js"></script>
 // It talks to the host page with postMessage; widgets cannot reach the host directly.
