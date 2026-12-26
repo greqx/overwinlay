@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overwinlay</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="settings.css">
+</head>
+<body>
+  <img id="bg" alt="">
+  <div id="veil"></div>
+  <div id="widgets"></div>
+  <div id="editor">
+    <section id="panel" aria-label="Widgets">
+      <header id="panel-head">
+        <span id="panel-title">Widgets</span>
+        <span id="panel-count"></span>
+      </header>
+      <div id="panel-grid"></div>
+      <div id="panel-empty" hidden>
+        <p>The widgets folder is empty.</p>
+        <p class="muted">Drop a folder with an <code>index.html</code> into it and it will show up here.</p>
+      </div>
+      <footer id="panel-foot">
+        <div id="panel-actions">
+          <button id="btn-refresh" type="button" title="Rescan the widgets folder">Refresh</button>
+          <button id="btn-folder" type="button">Open widgets folder</button>
+        </div>
+      </footer>
+    </section>
+  </div>
+  <div id="settings">
+    <section id="settings-panel" aria-label="Settings">
+      <header id="settings-head">
+        <span id="settings-title">Settings</span>
+      </header>
+      <div id="settings-body">
+        <div class="setting-row">
+          <div class="setting-label">
+            <span class="setting-name">Toggle shortcut</span>
+            <span class="setting-hint">Show or hide the overlay from anywhere</span>
+          </div>
+          <div class="setting-control hotkey-control">
+            <span id="hotkey-display" class="hotkey"></span>
+            <button id="btn-hotkey" class="mini-btn" type="button">Change</button>
+          </div>
+        </div>
+        <p id="hotkey-error" class="setting-error" hidden></p>
+        <div class="setting-row">
+          <div class="setting-label">
+            <span class="setting-name">Background blur</span>
+            <span class="setting-hint">How strongly the screen behind is blurred</span>
+          </div>
+          <div class="setting-control slider-control">
+            <input id="blur-range" type="range" min="0" max="80" step="1" value="42" aria-label="Background blur">
+            <span id="blur-value" class="setting-value">42</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">
+            <span class="setting-name">Launch at startup</span>
+            <span class="setting-hint">Start with Windows and stay in the tray</span>
+          </div>
+          <div class="setting-control">
+            <label class="switch">
+              <input id="autostart-toggle" type="checkbox">
+              <span class="switch-track"></span>
+            </label>
+          </div>
+        </div>
+        <p id="autostart-error" class="setting-error" hidden></p>
+      </div>
+      <footer id="settings-foot">
+        <button id="btn-settings-done" type="button">Done</button>
+      </footer>
+    </section>
+  </div>
+  <div id="ghost" hidden></div>
+  <script src="editor.js"></script>
+  <script src="settings.js"></script>
+  <script src="bridge.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

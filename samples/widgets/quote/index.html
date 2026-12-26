@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quote</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 min(9vw, 34px);
+      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      text-align: center;
+      user-select: none;
+      cursor: default;
+    }
+    #quote {
+      margin: 0;
+      font-size: min(7vw, 13.5vh);
+      font-weight: 300;
+      line-height: 1.32;
+      color: rgba(255, 255, 255, 0.9);
+      text-wrap: balance;
+    }
+  </style>
+</head>
+<body>
+  <p id="quote"></p>
+  <script>
+    const quotes = [
+      '“Haste makes waste.”',
+      '“Time and tide wait for no man.”',
+      '“Measure twice, cut once.”',
+      '“The early bird catches the worm.”',
+      '“Where there is a will, there is a way.”',
+      '“Better late than never.”',
+      '“A rolling stone gathers no moss.”',
+      '“Practice makes perfect.”',
+      '“Strike while the iron is hot.”',
+      '“A friend in need is a friend indeed.”',
+      '“Appetite comes with eating.”',
+      '“All is well that ends well.”',
+    ];
+
+    const quoteEl = document.getElementById('quote');
+
+    function render() {
+      const now = new Date();
+      const dayNumber = Math.floor(
+        Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000
+      );
+      const text = quotes[((dayNumber % quotes.length) + quotes.length) % quotes.length];
+      if (quoteEl.textContent !== text) quoteEl.textContent = text;
+    }
+
+    render();
+    setInterval(render, 60000);
+  </script>
+</body>
+</html>

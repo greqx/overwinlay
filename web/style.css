@@ -1,0 +1,61 @@
+:root {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #0b0d14;
+}
+
+body {
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+#bg {
+  position: fixed;
+  inset: calc(var(--blur) * -1.8);
+  width: calc(100% + var(--blur) * 3.6);
+  height: calc(100% + var(--blur) * 3.6);
+  object-fit: cover;
+  filter: blur(var(--blur)) saturate(1.15);
+  opacity: 0;
+  transform: scale(1.06);
+  transition: opacity 0.3s ease, transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: opacity, transform;
+  pointer-events: none;
+}
+
+#bg.ready {
+  opacity: 1;
+  transform: scale(1.02);
+}
+
+#veil {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 50% 42%, rgba(10, 12, 22, 0) 0%, rgba(8, 10, 18, 0.24) 100%),
+    linear-gradient(180deg, rgba(12, 14, 24, 0.02), rgba(8, 10, 18, 0.1));
+}
+
+/* Widgets fade in and out together with the sheet. */
+#widgets {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+body.shown #widgets {
+  opacity: 1;
+}
+

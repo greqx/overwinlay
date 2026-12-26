@@ -1,0 +1,348 @@
+[hidden] {
+  display: none !important;
+}
+
+#widgets {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.widget {
+  position: absolute;
+  pointer-events: none;
+}
+
+.widget-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+/* On the plain sheet widgets take the pointer, so their own buttons and inputs
+   work. The editor shield sits above the frame and takes over while arranging. */
+body.shown:not(.editing):not(.settings-open) .widget,
+body.shown:not(.editing):not(.settings-open) .widget-frame {
+  pointer-events: auto;
+}
+
+.widget-shield {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  pointer-events: none;
+  transition: box-shadow 0.15s ease;
+}
+
+body.editing .widget-shield {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+body.editing .widget.dragging .widget-shield {
+  cursor: grabbing;
+}
+
+body.editing .widget-shield:hover {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+body.editing .widget.selected .widget-shield {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.72);
+}
+
+.widget-del {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.86);
+  background: rgba(18, 20, 28, 0.86);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  pointer-events: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+body.editing .widget.selected .widget-del {
+  display: flex;
+  pointer-events: auto;
+}
+
+.widget-del:hover {
+  color: #fff;
+  background: rgba(188, 62, 54, 0.94);
+}
+
+.widget-handle {
+  position: absolute;
+  z-index: 2;
+  display: none;
+  pointer-events: none;
+}
+
+body.editing .widget.selected .widget-handle {
+  display: block;
+  pointer-events: auto;
+}
+
+.handle-nw,
+.handle-ne,
+.handle-se,
+.handle-sw {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.22), 0 1px 5px rgba(0, 0, 0, 0.4);
+}
+
+.handle-nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.handle-ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.handle-se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+.handle-sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+
+.handle-n { top: -5px; left: 14px; right: 14px; height: 10px; cursor: ns-resize; }
+.handle-s { bottom: -5px; left: 14px; right: 14px; height: 10px; cursor: ns-resize; }
+.handle-w { left: -5px; top: 14px; bottom: 14px; width: 10px; cursor: ew-resize; }
+.handle-e { right: -5px; top: 14px; bottom: 14px; width: 10px; cursor: ew-resize; }
+
+#editor {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: rgba(7, 9, 15, 0.34);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+}
+
+body.editing #editor {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease;
+}
+
+#panel {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 74vw);
+  max-height: min(72vh, 560px);
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(18, 20, 28, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  transform: translateY(10px) scale(0.985);
+  pointer-events: auto;
+  transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+body.editing #panel {
+  transform: none;
+}
+
+#panel-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 18px 20px 10px;
+  cursor: grab;
+  touch-action: none;
+}
+
+#panel.dragging #panel-head {
+  cursor: grabbing;
+}
+
+#panel-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+#panel-count {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.38);
+  font-variant-numeric: tabular-nums;
+}
+
+#panel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  align-content: start;
+  flex: 1;
+  min-height: 0;
+  padding: 6px 20px 16px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+#panel-grid::-webkit-scrollbar {
+  width: 8px;
+}
+
+#panel-grid::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.18);
+  background-clip: padding-box;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 4px 8px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.card:active,
+.card.lifting {
+  cursor: grabbing;
+}
+
+.card.lifting {
+  opacity: 0.45;
+}
+
+.card-preview {
+  position: relative;
+  height: 92px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.card-preview iframe {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border: 0;
+  background: transparent;
+  transform-origin: center center;
+  pointer-events: none;
+}
+
+.card-name {
+  padding: 0 2px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.5);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.card:hover .card-name {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+#panel-empty {
+  padding: 34px 20px 42px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.62);
+  text-align: center;
+}
+
+#panel-empty p {
+  margin: 0 0 6px;
+}
+
+#panel-empty .muted {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.38);
+}
+
+#panel-empty code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  font: 11.5px/1.4 Consolas, "Cascadia Mono", monospace;
+}
+
+#panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 20px 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+#panel-actions {
+  display: flex;
+  gap: 8px;
+}
+
+#panel-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 180px;
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.82);
+  background: transparent;
+  font: 400 12.5px/1 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+#panel-actions button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+#ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 40;
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5);
+  opacity: 0.9;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  will-change: transform;
+}
+
+#ghost.over-panel {
+  opacity: 0.25;
+}
+
+#ghost iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}

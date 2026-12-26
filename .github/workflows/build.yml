@@ -1,0 +1,138 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  DEFAULT_VERSION: 0.1.0
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history and tags for the release notes
+
+      # Tag v0.2.0 gives 0.2.0, everything else builds the default version.
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        run: |
+          $version = $env:DEFAULT_VERSION
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $version = $env:GITHUB_REF_NAME -replace '^v', ''
+            $version = $version -replace '[^0-9.].*$', ''
+            $parts = @($version.Split('.') | Where-Object { $_ -ne '' })
+            while ($parts.Count -lt 3) { $parts += '0' }
+            $version = ($parts[0..2] -join '.')
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "Building version $version"
+
+      - name: Set up MinGW toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          cache: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+
+      - name: Build app
+        shell: msys2 {0}
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+      # The exe needs WebView2Loader.dll and the web/ and samples/ folders next to it.
+      - name: Stage portable build
+        shell: pwsh
+        run: |
+          $stage = 'out/Overwinlay'
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item build/overwinlay.exe $stage
+          Copy-Item build/WebView2Loader.dll $stage
+          Copy-Item build/web $stage/web -Recurse
+          Copy-Item build/samples $stage/samples -Recurse
+          Compress-Archive -Path "$stage/*" -DestinationPath "out/Overwinlay-${{ steps.version.outputs.version }}-portable.zip" -Force
+          Get-ChildItem out | Select-Object Name, Length
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          )
+          if (-not ($candidates | Where-Object { Test-Path $_ })) {
+            choco install innosetup --no-progress -y
+          }
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) { throw "ISCC.exe not found" }
+          & $iscc "/DMyAppVersion=${{ steps.version.outputs.version }}" "installer/overwinlay.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC exited with code $LASTEXITCODE" }
+          Get-ChildItem dist | Select-Object Name, Length
+
+      - name: Upload portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Overwinlay-${{ steps.version.outputs.version }}-portable
+          path: |
+            out/*.zip
+            build/overwinlay.exe
+            build/WebView2Loader.dll
+          if-no-files-found: error
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Overwinlay-${{ steps.version.outputs.version }}-setup
+          path: dist/Overwinlay-*-setup.exe
+          if-no-files-found: error
+
+      # Tags also become releases. The body lists commits since the previous tag.
+      - name: Build release notes
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $prev = git describe --tags --abbrev=0 "$tag^" 2>$null
+          if ($LASTEXITCODE -ne 0) { $prev = $null }
+          $range = if ($prev) { "$prev..$tag" } else { $tag }
+          "Commits: $range"
+          $lines = git log --pretty=format:'- %s (%h)' $range
+          if (-not $lines) { $lines = '- No commits' }
+          $lines | Out-File -FilePath release-notes.md -Encoding utf8
+          Get-Content release-notes.md
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Overwinlay ${{ steps.version.outputs.version }}
+          body_path: release-notes.md
+          files: dist/Overwinlay-${{ steps.version.outputs.version }}-setup.exe
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
