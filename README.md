@@ -1,5 +1,7 @@
 # Overwinlay
 
+<img src="example.png" width="700">
+
 A overlay for Windows that shows HTML/CSS/JS widgets on top of the screen.<br>It lives in the system tray and is shown or hidden with a global hotkey.
 
 ## Build and run
