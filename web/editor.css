@@ -3,6 +3,7 @@
   display: none !important;
 }
 
+/* Порядок слоёв: лист виджетов (10), редактор (30), настройки (32), ghost при перетаскивании (40). */
 #widgets {
   position: fixed;
   inset: 0;
@@ -27,8 +28,8 @@
   pointer-events: none;
 }
 
-/* On the plain sheet widgets take the pointer, so their own buttons and inputs
-   work. The editor shield sits above the frame and takes over while arranging. */
+/* На обычном листе события мыши получают сами виджеты, поэтому их кнопки и поля
+   работают. При упорядочивании поверх iframe лежит защитный слой редактора. */
 body.shown:not(.editing):not(.settings-open) .widget,
 body.shown:not(.editing):not(.settings-open) .widget-frame {
   pointer-events: auto;
@@ -102,6 +103,7 @@ body.editing .widget.selected .widget-handle {
   pointer-events: auto;
 }
 
+/* Угловые ручки круглые и заметные. Боковые ручки ниже сделаны невидимыми полосами вдоль стороны: так их проще поймать у края. */
 .handle-nw,
 .handle-ne,
 .handle-se,
@@ -133,6 +135,7 @@ body.editing .widget.selected .widget-handle {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  /* visibility скрывается с задержкой после затухания opacity; при открытии задержки нет, окно сразу ловит клики. */
   transition: opacity 0.2s ease, visibility 0s linear 0.2s;
 }
 
@@ -152,6 +155,7 @@ body.editing #editor {
   background: rgba(18, 20, 28, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 14px;
+  /* Слегка уменьшенная и сдвинутая вниз панель въезжает на место при открытии. */
   transform: translateY(10px) scale(0.985);
   pointer-events: auto;
   transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -321,6 +325,7 @@ body.editing #panel {
   border-color: rgba(255, 255, 255, 0.28);
 }
 
+/* Ghost повторяет размеры будущего виджета и показывает его содержимое в отдельном iframe, пока карточку тянут на лист. */
 #ghost {
   position: fixed;
   left: 0;

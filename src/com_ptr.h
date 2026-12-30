@@ -3,6 +3,7 @@
 
 #include <windows.h>
 
+// Минимальная замена ATL/WRL: хранит одну COM-ссылку и освобождает её при замене или выходе из области видимости.
 template <class T>
 class ComPtr {
 public:
@@ -19,6 +20,7 @@ public:
 
     ComPtr& operator=(const ComPtr& other)
     {
+        // Без проверки на себя Reset() мог бы освободить единственную ссылку до того, как её скопируют.
         if (this != &other) {
             Reset();
             ptr_ = other.ptr_;
@@ -38,6 +40,7 @@ public:
         return *this;
     }
 
+    // Сырой указатель забираем с AddRef: вызывающий код может сразу сделать Release, не заботясь о нашем владении.
     ComPtr& operator=(T* raw)
     {
         Reset();
@@ -48,6 +51,7 @@ public:
     }
 
     T* Get() const { return ptr_; }
+    // Адрес для out-параметров COM (QueryInterface, Create...): старую ссылку освобождаем, иначе вызов перезапишет указатель с утечкой.
     T** Put()
     {
         Reset();

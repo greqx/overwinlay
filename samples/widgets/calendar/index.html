@@ -1,10 +1,10 @@
 <!-- Copyright (c) 2026 Greg -->
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Calendar</title>
+  <title>Календарь</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -75,8 +75,8 @@
     const titleEl = document.getElementById('title');
     const weekdaysEl = document.getElementById('weekdays');
     const daysEl = document.getElementById('days');
-    const monthFormat = new Intl.DateTimeFormat('en-US', { month: 'long' });
-    const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const monthFormat = new Intl.DateTimeFormat('ru-RU', { month: 'long' });
+    const weekdayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 
     for (const name of weekdayNames) {
       const el = document.createElement('div');
@@ -94,7 +94,9 @@
       titleEl.textContent =
         monthName.charAt(0).toUpperCase() + monthName.slice(1) + ' ' + year;
 
-      const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7; // Monday first
+      // getDay() считает воскресенье нулём, поэтому сдвигаем на 6: неделя начинается с понедельника.
+      const firstWeekday = (new Date(year, month, 1).getDay() + 6) % 7;
+      // Нулевой день следующего месяца совпадает с последним днём текущего. Так получаем число дней без високосных проверок.
       const totalDays = new Date(year, month + 1, 0).getDate();
 
       const frag = document.createDocumentFragment();
@@ -113,6 +115,7 @@
 
     function render() {
       const now = new Date();
+      // Пересобираем сетку только при смене даты, а не каждые 30 секунд: днём это лишняя работа с DOM.
       const key = now.getFullYear() + '-' + now.getMonth() + '-' + now.getDate();
       if (key === shownKey) return;
       shownKey = key;

@@ -4,6 +4,8 @@
 #include <windows.h>
 #include <string>
 
+// Каталог exe, а не текущий каталог процесса: программа запускается из ярлыка, автозагрузки и установщика.
+// MAX_PATH хватает для обычной установки; более длинный путь GetModuleFileNameW молча обрежет.
 inline std::wstring ModuleDir()
 {
     wchar_t path[MAX_PATH] = {};
@@ -19,6 +21,7 @@ inline std::wstring Utf8ToWide(const std::string& text)
 {
     if (text.empty())
         return {};
+    // Первый вызов только считает длину. Буфер выделяем ровно под символы: при явной длине MultiByteToWideChar не пишет завершающий ноль.
     const int length =
         MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
     if (length <= 0)
@@ -32,6 +35,7 @@ inline std::string WideToUtf8(const std::wstring& text)
 {
     if (text.empty())
         return {};
+    // Как и при чтении, длина считается заранее, а std::string хранит размер сам и нулевой байт в конце не нужен.
     const int length = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
                                            nullptr, 0, nullptr, nullptr);
     if (length <= 0)

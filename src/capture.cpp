@@ -9,6 +9,7 @@
 
 namespace {
 
+// Нужен, чтобы вставить JPEG в data URL внутри JSON без бинарных данных и лишних зависимостей.
 std::string Base64Encode(const BYTE* data, size_t size)
 {
     static constexpr char kAlphabet[] =
@@ -51,6 +52,7 @@ BlurFrame CaptureScreenForBlur(const RECT& area)
     if (srcWidth <= 0 || srcHeight <= 0)
         return frame;
 
+    // Округление вверх: для нечётной стороны лишний пиксель не даст обрезать край снимка.
     const int dstWidth = (srcWidth + 1) / 2;
     const int dstHeight = (srcHeight + 1) / 2;
 
@@ -59,10 +61,11 @@ BlurFrame CaptureScreenForBlur(const RECT& area)
         return frame;
 
     void* pixels = nullptr;
+    // Если memory не создастся, DIB ниже не выделится, captured останется false и функция вернёт пустой кадр.
     HDC memory = CreateCompatibleDC(screen);
 
-    // WIC copies the DIB pixels in CreateBitmapFromMemory below, so the DIB has to outlive
-    // every early return before that point.
+    // WIC копирует пиксели DIB в CreateBitmapFromMemory ниже, поэтому DIB должен
+    // пережить все ранние возвраты до этого места.
     struct DibSection {
         HBITMAP handle = nullptr;
         ~DibSection()
@@ -76,7 +79,8 @@ BlurFrame CaptureScreenForBlur(const RECT& area)
         BITMAPINFO info{};
         info.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
         info.bmiHeader.biWidth = dstWidth;
-        info.bmiHeader.biHeight = -dstHeight; // top-down
+        // Отрицательная высота задаёт порядок строк сверху вниз, как в экранном снимке; иначе WIC получит перевёрнутый кадр.
+        info.bmiHeader.biHeight = -dstHeight;
         info.bmiHeader.biPlanes = 1;
         info.bmiHeader.biBitCount = 32;
         info.bmiHeader.biCompression = BI_RGB;
@@ -86,10 +90,12 @@ BlurFrame CaptureScreenForBlur(const RECT& area)
     bool captured = false;
     if (dib.handle && pixels) {
         HGDIOBJ old = SelectObject(memory, dib.handle);
+        // HALFTONE вместе с обнулением начала кисти убирает ступенчатость при уменьшении вдвое.
         SetStretchBltMode(memory, HALFTONE);
         SetBrushOrgEx(memory, 0, 0, nullptr);
         captured = StretchBlt(memory, 0, 0, dstWidth, dstHeight, screen,
                               area.left, area.top, srcWidth, srcHeight, SRCCOPY) != 0;
+        // GdiFlush гарантирует, что StretchBlt дописал пиксели DIB до того, как их начнёт читать WIC.
         GdiFlush();
         SelectObject(memory, old);
     }
@@ -105,6 +111,7 @@ BlurFrame CaptureScreenForBlur(const RECT& area)
         return frame;
 
     ComPtr<IWICBitmap> source;
+    // DIB хранит BGRX, поэтому читаем его как 32bppBGR: альфа-канал для размытия не нужен.
     if (FAILED(factory->CreateBitmapFromMemory(dstWidth, dstHeight, GUID_WICPixelFormat32bppBGR,
                                                dstWidth * 4, dstWidth * dstHeight * 4,
                                                static_cast<BYTE*>(pixels), source.Put())))
@@ -131,6 +138,7 @@ BlurFrame CaptureScreenForBlur(const RECT& area)
         VARIANT value;
         VariantInit(&value);
         value.vt = VT_R4;
+        // 0.82 незаметно для размытия, но заметно уменьшает JPEG, который целиком уходит в WebView.
         value.fltVal = 0.82f;
         options->Write(1, &option, &value);
     }
@@ -142,6 +150,7 @@ BlurFrame CaptureScreenForBlur(const RECT& area)
     WICPixelFormatGUID format = GUID_WICPixelFormat24bppBGR;
     if (FAILED(imageFrame->SetPixelFormat(&format)))
         return frame;
+    // WriteSource сам конвертирует 32bppBGR в выбранный 24bppBGR, который понимает JPEG-энкодер.
     if (FAILED(imageFrame->WriteSource(source.Get(), nullptr)))
         return frame;
     if (FAILED(imageFrame->Commit()))
@@ -153,6 +162,7 @@ BlurFrame CaptureScreenForBlur(const RECT& area)
     if (FAILED(stream->Stat(&stat, STATFLAG_NONAME)))
         return frame;
 
+    // IStream поверх HGLOBAL сам выделяет память; указатель из GlobalLock остаётся валидным, пока жив stream и не вызван GlobalUnlock.
     HGLOBAL global = nullptr;
     if (FAILED(GetHGlobalFromStream(stream.Get(), &global)) || !global)
         return frame;

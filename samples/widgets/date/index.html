@@ -1,10 +1,10 @@
 <!-- Copyright (c) 2026 Greg -->
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Date</title>
+  <title>Дата</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -52,14 +52,15 @@
     const dayEl = document.getElementById('day');
     const monthEl = document.getElementById('month');
     const weekdayEl = document.getElementById('weekday');
-    const monthFormat = new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long' });
-    const weekdayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long' });
+    const monthFormat = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' });
+    const weekdayFormat = new Intl.DateTimeFormat('ru-RU', { weekday: 'long' });
 
     function render() {
       const now = new Date();
       const day = String(now.getDate());
       if (dayEl.textContent !== day) dayEl.textContent = day;
 
+      // Берём только название месяца из строки вида «1 января», чтобы не зависеть от порядка частей в локали.
       const parts = monthFormat.formatToParts(now);
       const monthPart = parts.find((part) => part.type === 'month');
       const month = monthPart ? monthPart.value : '';
@@ -70,6 +71,7 @@
     }
 
     render();
+    // Дата меняется редко, но после полуночи виджет должен обновиться без перезапуска оверлея.
     setInterval(render, 30000);
   </script>
 </body>

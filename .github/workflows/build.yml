@@ -25,8 +25,8 @@ jobs:
         with:
           fetch-depth: 0 # full history and tags for the release notes
 
-      # The tag is the version, verbatim: v1.0 gives 1.0 everywhere. The setup
-      # file's version info needs x.y.z, so that one is padded separately.
+      # Тег задаёт версию как есть: из v1.0 везде получается 1.0.
+      # В сведениях о версии установщика нужен формат x.y.z, его дополняем отдельно.
       - name: Resolve version
         id: version
         shell: pwsh
@@ -62,7 +62,7 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build
 
-      # The exe needs WebView2Loader.dll and the web/ and samples/ folders next to it.
+      # Рядом с exe нужны WebView2Loader.dll, папки web/ и samples/.
       - name: Stage portable build
         shell: pwsh
         run: |
@@ -117,7 +117,7 @@ jobs:
           path: dist/Overwinlay-*-setup.exe
           if-no-files-found: error
 
-      # Tags also become releases. The body lists commits since the previous tag.
+      # Теги также становятся релизами. В описание попадают коммиты с прошлого тега.
       - name: Build release notes
         if: github.ref_type == 'tag'
         shell: pwsh
@@ -136,7 +136,7 @@ jobs:
         if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          # No name: the release is titled with the tag itself (v1.0, not 1.0.0).
+          # Без имени: релиз называется по тегу (v1.0, а не 1.0.0).
           body_path: release-notes.md
           files: dist/Overwinlay-${{ steps.version.outputs.version }}-setup.exe
           prerelease: ${{ contains(github.ref_name, '-') }}

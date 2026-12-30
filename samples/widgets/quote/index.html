@@ -1,10 +1,10 @@
 <!-- Copyright (c) 2026 Greg -->
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Quote</title>
+  <title>Цитата</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
@@ -33,27 +33,29 @@
   <p id="quote"></p>
   <script>
     const quotes = [
-      '“Haste makes waste.”',
-      '“Time and tide wait for no man.”',
-      '“Measure twice, cut once.”',
-      '“The early bird catches the worm.”',
-      '“Where there is a will, there is a way.”',
-      '“Better late than never.”',
-      '“A rolling stone gathers no moss.”',
-      '“Practice makes perfect.”',
-      '“Strike while the iron is hot.”',
-      '“A friend in need is a friend indeed.”',
-      '“Appetite comes with eating.”',
-      '“All is well that ends well.”',
+      '«Поспешишь, людей насмешишь.»',
+      '«Семь раз отмерь, один раз отрежь.»',
+      '«Делу время, потехе час.»',
+      '«Утро вечера мудренее.»',
+      '«Терпение и труд всё перетрут.»',
+      '«Лучше поздно, чем никогда.»',
+      '«Под лежачий камень вода не течёт.»',
+      '«Навык мастера ставит.»',
+      '«Куй железо, пока горячо.»',
+      '«Друг познаётся в беде.»',
+      '«Аппетит приходит во время еды.»',
+      '«Всё хорошо, что хорошо кончается.»',
     ];
 
     const quoteEl = document.getElementById('quote');
 
     function render() {
+      // Номер дня считаем по UTC из локальной даты: так индекс не зависит от часового пояса и перевода часов.
       const now = new Date();
       const dayNumber = Math.floor(
         Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000
       );
+      // Двойной модуль страхует от отрицательного индекса, если системные часы стоят до 1970 года.
       const text = quotes[((dayNumber % quotes.length) + quotes.length) % quotes.length];
       if (quoteEl.textContent !== text) quoteEl.textContent = text;
     }

@@ -1,8 +1,8 @@
-# Overwinlay widget SDK
+# SDK виджетов Overwinlay
 
-The script at `https://overwinlay.local/overwinlay.js` creates `window.Overwinlay` in a widget page. Through it a page opens a link in the browser, hides the overlay, and opens the settings dialog. The file lives in `web/` and is served by the local virtual host, so no internet connection is needed to load the SDK.
+Скрипт `https://overwinlay.local/overwinlay.js` создаёт `window.Overwinlay` на странице виджета. Через него страница открывает ссылку в браузере, скрывает оверлей и открывает окно настроек. Файл лежит в `web/` и отдаётся локальным виртуальным хостом, поэтому для загрузки SDK интернет не нужен.
 
-## Setup
+## Подключение
 
 ```html
 <script src="https://overwinlay.local/overwinlay.js"></script>
@@ -15,37 +15,37 @@ The script at `https://overwinlay.local/overwinlay.js` creates `window.Overwinla
 </script>
 ```
 
-The script defines `window.Overwinlay` synchronously while loading, so include it before your own code. If an object with that name already exists, the script exits without overwriting it. All methods return a `Promise` and only work inside a widget `iframe` at `https://widgets.overwinlay.local/<id>/index.html`; the parent page has no `window.Overwinlay`.
+Скрипт создаёт `window.Overwinlay` синхронно при загрузке, поэтому подключайте его раньше своего кода. Если объект с таким именем уже существует, скрипт завершается и не перезаписывает его. Все методы возвращают `Promise` и работают только внутри `iframe` виджета по адресу `https://widgets.overwinlay.local/<id>/index.html`; на родительской странице `window.Overwinlay` нет.
 
-## Methods
+## Методы
 
 ### `Overwinlay.openExternal(url)`
 
-Opens an absolute `http://` or `https://` URL in the default browser and hides the overlay. The string must be at most 2048 characters long.
+Открывает абсолютную ссылку `http://` или `https://` в браузере по умолчанию и скрывает оверлей. Длина строки не должна превышать 2048 символов.
 
 ```js
 Overwinlay.openExternal('https://example.com')
-  .then(function () { console.log('accepted'); })
+  .then(function () { console.log('принято'); })
   .catch(function (err) { console.error(err.message); });
 ```
 
-The `Promise` resolves to `true` once the request has been accepted by the host page. Launching the browser and hiding the overlay happen in C++ after that; the SDK does not confirm that a browser tab actually opened.
+`Promise` разрешается в `true`, когда запрос принял хост. Запуск браузера и скрытие оверлея происходят в C++ уже после этого; SDK не подтверждает, что вкладка браузера действительно открылась.
 
-It rejects with `Only http(s) URLs can be opened.` for relative URLs, `javascript:`, `file:`, `mailto:`, `data:`, and anything that does not parse as a URL. The argument is coerced to a string with `String(url)`.
+Для относительных адресов, `javascript:`, `file:`, `mailto:`, `data:` и строк, которые не разбираются как URL, `Promise` отклоняется с ошибкой `Открывать можно только ссылки http:// и https://.`. Аргумент приводится к строке через `String(url)`.
 
 ### `Overwinlay.hide()`
 
-Hides the overlay the same way `Esc` or a click on an empty part of the sheet does. Any open settings dialog or editor closes, and the widget's `Tab` capture is released. The `Promise` resolves to `true`.
+Скрывает оверлей так же, как `Esc` или клик по пустому месту листа. Открытые настройки или редактор закрываются, а захват `Tab` виджетом снимается. `Promise` разрешается в `true`.
 
 ```js
 Overwinlay.hide().catch(function (err) { console.error(err.message); });
 ```
 
-Show the overlay again with the global hotkey or from the tray icon. Calling the method when the overlay is already hidden or hiding is safe.
+Показать оверлей снова можно глобальным сочетанием клавиш или через значок в трее. Вызывать метод, когда оверлей уже скрыт или скрывается, безопасно.
 
 ### `Overwinlay.openSettings()`
 
-Opens the settings dialog (`Ctrl+,`). If the widget editor is open, it closes; the widget's `Tab` capture is reset. The `Promise` resolves to `true`. If the settings dialog is already open, the call does nothing.
+Открывает окно настроек (`Ctrl+,`). Если открыт редактор виджетов, он закрывается, а захват `Tab` виджетом сбрасывается. `Promise` разрешается в `true`. Если окно настроек уже открыто, вызов ничего не делает.
 
 ```js
 Overwinlay.openSettings().catch(function (err) { console.error(err.message); });
@@ -53,96 +53,96 @@ Overwinlay.openSettings().catch(function (err) { console.error(err.message); });
 
 ### `Overwinlay.version`
 
-The number `1`, the API version.
+Число `1`, версия API.
 
-## Errors
+## Ошибки
 
-A rejection arrives as an `Error`; the text is in `err.message`:
+Отказ приходит как `Error`, текст лежит в `err.message`:
 
-| Message | Cause |
+| Сообщение | Причина |
 | --- | --- |
-| `Overwinlay did not respond.` | The host did not reply within 4 seconds: the page is not ready yet, the request did not come from a widget, or the parent window is unreachable. |
-| `Only http(s) URLs can be opened.` | The URL failed validation in `openExternal`. |
-| `Unknown method: ...` | The bridge received a method that is not in the SDK. Public methods never trigger this. |
-| `Request failed` | A reply arrived without error text. |
+| `Overwinlay не отвечает.` | Хост не ответил за 4 секунды: страница ещё не готова, запрос пришёл не из виджета или родительское окно недоступно. |
+| `Открывать можно только ссылки http:// и https://.` | URL не прошёл проверку в `openExternal`. |
+| `Неизвестный метод: ...` | Мост получил метод, которого нет в SDK. Публичные методы такую ошибку не вызывают. |
+| `Запрос не выполнен` | Ответ пришёл без текста ошибки. |
 
-The 4-second timeout applies only to methods that return a `Promise`. Focus notifications (`tabFocus`) expect no reply.
+Таймаут в 4 секунды действует только на методы, возвращающие `Promise`. Уведомления о фокусе (`tabFocus`) ответа не ждут.
 
-## Focus and the `Tab` key
+## Фокус и клавиша `Tab`
 
-Normally `Tab` on the visible overlay opens and closes the "Widgets" panel. The exception is focus on a control inside a widget: in that case `Tab` and `Shift+Tab` move focus within the widget and do not open the panel.
+Обычно `Tab` на видимом оверлее открывает и закрывает панель «Виджеты». Исключение: фокус стоит на элементе внутри виджета. В этом случае `Tab` и `Shift+Tab` переходят между элементами виджета и не открывают панель.
 
-An element owns `Tab` when it matches the selector
+Элемент забирает `Tab`, если он подходит под селектор
 
 ```text
 input, textarea, select, button, a[href], summary, [tabindex], [contenteditable]
 ```
 
-and also:
+и при этом:
 
-- is not `body` or `html`;
-- is not `disabled`;
-- has `tabIndex >= 0` (the last check is skipped for `contenteditable`).
+- это не `body` и не `html`;
+- он не `disabled`;
+- у него `tabIndex >= 0` (для `contenteditable` последняя проверка пропускается).
 
-A button with `tabindex="-1"` or a disabled field does not hold focus, so the next `Tab` opens the editor. When focus leaves the widget or the widget window loses focus, the mode turns off by itself. The host also resets it when the overlay hides, when the editor or settings dialog opens or closes. When focus sits on plain text or the widget background, `Tab` belongs to the app again.
+Кнопка с `tabindex="-1"` или отключённое поле фокус не удерживают, поэтому следующий `Tab` открывает редактор. Когда фокус уходит из виджета или окно виджета теряет фокус, режим выключается сам. Хост также сбрасывает его при скрытии оверлея и при открытии или закрытии редактора и настроек. Если фокус стоит на обычном тексте или фоне виджета, `Tab` снова принадлежит программе.
 
-Other global shortcuts keep working while focus is inside a widget: `Esc` hides the overlay, `Ctrl+,` opens settings, and the toggle hotkey hides or shows the overlay.
+Остальные глобальные сочетания работают и при фокусе внутри виджета: `Esc` скрывает оверлей, `Ctrl+,` открывает настройки, а сочетание из настроек скрывает или показывает оверлей.
 
-## Overlay behavior
+## Поведение оверлея
 
-- Clicks on a widget's buttons, fields, or other elements go to the widget. Clicking the widget's own background does nothing.
-- Clicking an empty part of the sheet outside widgets, the panel, and the settings dialog hides the overlay.
-- While the editor or settings dialog is open, widgets receive no mouse or keyboard input: the editor shield or the dialog sits on top.
-- Plain `<a href="https://...">` links inside a widget do not open. Frame navigation is allowed only to `https://widgets.overwinlay.local/...` and `about:blank`; everything else is cancelled. Use `openExternal` to go to an external site.
-- `window.open`, `target="_blank"`, and pop-up windows are blocked.
-- `alert`, `confirm`, and `prompt` are disabled in the WebView2 settings. Build your own markup for messages and confirmations.
-- The context menu, DevTools, and page zoom are disabled in the app window.
+- Клики по кнопкам, полям и другим элементам виджета попадают в виджет. Клик по фону самого виджета ничего не делает.
+- Клик по пустому месту листа вне виджетов, панели и окна настроек скрывает оверлей.
+- Пока открыт редактор или настройки, виджеты не получают ввод мышью и клавиатурой: поверх них лежит защитный слой редактора или окно настроек.
+- Обычные ссылки `<a href="https://...">` внутри виджета не открываются. Переходы во фрейме разрешены только на `https://widgets.overwinlay.local/...` и `about:blank`, остальные отменяются. Для перехода на внешний сайт используйте `openExternal`.
+- `window.open`, `target="_blank"` и всплывающие окна заблокированы.
+- `alert`, `confirm` и `prompt` отключены в настройках WebView2. Для сообщений и подтверждений сделайте собственную разметку.
+- Контекстное меню, DevTools и масштабирование страницы в окне программы отключены.
 
-## What is available inside a widget
+## Что доступно внутри виджета
 
-A widget is a regular web page: the DOM, CSS, Canvas, SVG, timers, `requestAnimationFrame`, `fetch`, `Intl`, and other browser APIs work. There is no access to the parent page's DOM, the filesystem, or processes.
+Виджет это обычная веб-страница: работают DOM, CSS, Canvas, SVG, таймеры, `requestAnimationFrame`, `fetch`, `Intl` и другие API браузера. Доступа к DOM родительской страницы, файловой системе и процессам нет.
 
-All widgets share one origin, `https://widgets.overwinlay.local`, so `localStorage`, `IndexedDB`, and cookies are shared across the whole host. Prefix keys with the widget name to keep different widgets from colliding:
+У всех виджетов общий источник `https://widgets.overwinlay.local`, поэтому `localStorage`, `IndexedDB` и cookie общие для всего хоста. Добавляйте к ключам имя виджета, чтобы разные виджеты не мешали друг другу:
 
 ```js
 localStorage.setItem('my-notes.text', textarea.value);
 ```
 
-Storage lives in the WebView2 profile at `%LOCALAPPDATA%\Overwinlay\WebView2` and survives app restarts.
+Хранилище лежит в профиле WebView2 в `%LOCALAPPDATA%\Overwinlay\WebView2` и переживает перезапуск программы.
 
-External scripts, fonts, and network requests follow normal browser rules, including CORS. Without internet access those resources will not load, so keeping assets in the widget folder is more reliable.
+Внешние скрипты, шрифты и сетевые запросы подчиняются обычным правилам браузера, включая CORS. Без интернета эти ресурсы не загрузятся, поэтому надёжнее держать их в папке виджета.
 
-## Lifetime
+## Время жизни
 
-A widget's `iframe` is created when the layout loads and lives for as long as the app runs. Hiding the overlay does not reload the page: state, timers, and subscriptions persist between shows. The **Refresh** button in the editor reloads the widget list and redraws the previews in the panel, but it does not reload widgets already on the sheet. A widget reloads on app restart, after it is removed from the sheet and added again, or when the overlay page itself reloads.
+`iframe` виджета создаётся при загрузке раскладки и живёт, пока работает программа. Скрытие оверлея не перезагружает страницу: состояние, таймеры и подписки сохраняются между показами. Кнопка **Обновить** в редакторе перечитывает список виджетов и перерисовывает предпросмотры в панели, но не перезагружает виджеты, уже лежащие на листе. Виджет перезагружается при перезапуске программы, после удаления с листа и повторного добавления или при перезагрузке самой страницы оверлея.
 
-## How the bridge works
+## Как устроен мост
 
-The SDK talks to the parent page through `postMessage`. A request looks like this:
+SDK общается с родительской страницей через `postMessage`. Запрос выглядит так:
 
 ```js
 { source: 'overwinlay-widget', id: 1, method: 'openExternal', params: { url: 'https://example.com' } }
 ```
 
-The reply comes from `https://overwinlay.local` with `source: 'overwinlay-host'`:
+Ответ приходит с `https://overwinlay.local` и `source: 'overwinlay-host'`:
 
 ```js
 { source: 'overwinlay-host', id: 1, ok: true, result: true }
-// or
-{ source: 'overwinlay-host', id: 1, ok: false, error: 'Only http(s) URLs can be opened.' }
+// или
+{ source: 'overwinlay-host', id: 1, ok: false, error: 'Открывать можно только ссылки http:// и https://.' }
 ```
 
-A focus notification is sent without an `id` and expects no reply: `{ source: 'overwinlay-widget', method: 'tabFocus', params: { active: true } }`.
+Уведомление о фокусе отправляется без `id` и ответа не ждёт: `{ source: 'overwinlay-widget', method: 'tabFocus', params: { active: true } }`.
 
-The host (`web/bridge.js`) accepts messages only from the origin `https://widgets.overwinlay.local`, and never from itself. The public `window.Overwinlay` methods are the supported interface; the raw message format may change and is not meant to be used directly from widgets.
+Хост (`web/bridge.js`) принимает сообщения только с источника `https://widgets.overwinlay.local` и никогда от самого себя. Поддерживаемый интерфейс это публичные методы `window.Overwinlay`; формат сырых сообщений может меняться, и использовать его напрямую из виджетов не стоит.
 
-## Common issues
+## Частые проблемы
 
-| Symptom | What to check |
+| Симптом | Что проверить |
 | --- | --- |
-| `Overwinlay is not defined` | Is `<script src="https://overwinlay.local/overwinlay.js"></script>` included, and is `window.Overwinlay` not overwritten earlier? |
-| `Overwinlay did not respond.` | The request did not come from a widget `iframe`, or the host page is still loading. |
-| A link in the widget does not open | Regular frame navigation is cancelled. Call `Overwinlay.openExternal(url)`. |
-| `Tab` opens "Widgets" instead of moving through fields | Focus is not on an element from the list above, the element is `disabled`, or it has `tabindex="-1"`. |
-| Widget buttons do not respond | The editor or settings dialog is open, or the overlay is hidden. |
-| `alert` or `confirm` does nothing | Script dialogs are disabled; use your own markup. |
+| `Overwinlay is not defined` | Подключён ли `<script src="https://overwinlay.local/overwinlay.js"></script>` и не перезаписан ли `window.Overwinlay` раньше? |
+| `Overwinlay не отвечает.` | Запрос пришёл не из `iframe` виджета или страница хоста ещё загружается. |
+| Ссылка в виджете не открывается | Переходы во фрейме отменяются. Вызовите `Overwinlay.openExternal(url)`. |
+| `Tab` открывает «Виджеты» вместо перехода по полям | Фокус не на элементе из списка выше, элемент `disabled` или у него `tabindex="-1"`. |
+| Кнопки виджета не реагируют | Открыт редактор или настройки, либо оверлей скрыт. |
+| `alert` или `confirm` ничего не делает | Скриптовые диалоги отключены; сделайте собственную разметку. |

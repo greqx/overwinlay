@@ -1,5 +1,5 @@
 /* Copyright (c) 2026 Greg */
-/* Settings dialog: same flat sheet as the widget picker. */
+/* Окно настроек: тот же плоский лист, что и у панели виджетов. */
 
 #settings {
   position: fixed;
@@ -181,6 +181,7 @@ body.settings-open #settings-panel {
   cursor: pointer;
 }
 
+/* Настоящий checkbox растянут на весь переключатель и прозрачен: он остаётся доступным с клавиатуры и для скринридеров. */
 .switch input {
   position: absolute;
   inset: 0;
@@ -217,6 +218,7 @@ body.settings-open #settings-panel {
   background: rgba(255, 255, 255, 0.18);
 }
 
+/* Сдвиг 16px рассчитан под трек 36px, бегунок 12px и отступы по 3px. */
 .switch input:checked + .switch-track::after {
   background: #fff;
   transform: translateX(16px);

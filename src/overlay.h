@@ -12,8 +12,8 @@ struct ICoreWebView2Controller;
 struct ICoreWebView2Environment;
 struct BlurFrame;
 
-// Fullscreen topmost sheet (WebView2 + blurred screenshot of the desktop).
-// Created hidden; Show() captures the monitor under the cursor and presents it.
+// Полноэкранный лист поверх всех окон (WebView2 и размытый снимок рабочего стола).
+// Создаётся скрытым; Show() снимает монитор под курсором и показывает лист.
 class Overlay {
 public:
     Overlay();
@@ -21,7 +21,9 @@ public:
     Overlay(const Overlay&) = delete;
     Overlay& operator=(const Overlay&) = delete;
 
+    // Создаёт скрытое окно, регистрирует первое сочетание и запускает WebView2; false означает, что работать нечем.
     bool Create(HINSTANCE instance, HWND notifyWindow, std::wstring webRoot);
+    // Идемпотентен: вызывается и из деструктора, и из main после выхода из цикла сообщений.
     void Shutdown();
 
     void Toggle();
@@ -29,9 +31,10 @@ public:
     void Hide();
     bool IsVisible() const { return visible_; }
     void OnHotkey(int id);
+    // Подпись текущего сочетания для трея и настроек; пустая, если ни одно сочетание зарегистрировать не удалось.
     std::wstring HotkeyLabel() const { return hotkeyLabel_; }
 
-    // Called back by WebView2 handlers.
+    // Вызывается из обработчиков WebView2.
     void OnEnvironmentReady(HRESULT hr, ICoreWebView2Environment* env);
     void OnControllerReady(HRESULT hr, ICoreWebView2Controller* controller);
     void OnWebMessage(const std::wstring& message);
@@ -43,6 +46,7 @@ private:
     bool StartWebView();
     void ConfigureWebView();
     void NavigateToPage();
+    // Отправляет странице размытый снимок экрана; пустой кадр игнорируется.
     void SendFrame(const BlurFrame& frame);
     void SendLayout();
     void SendWidgets();
@@ -61,22 +65,23 @@ private:
 
     HINSTANCE instance_ = nullptr;
     HWND hwnd_ = nullptr;
-    HWND notify_ = nullptr;
+    HWND notify_ = nullptr; // окно трея, которому приходят WM_HOTKEY и kMsgTrayRefresh
     std::wstring webRoot_;
     std::wstring userDataDir_;
 
     AppSettings settings_;
     std::wstring hotkeyLabel_;
-    bool toggleRegistered_ = false;
-    bool recording_ = false;
-    bool widgetTab_ = false; // a widget control owns Tab while it has keyboard focus
+    bool toggleRegistered_ = false; // глобальное сочетание показа и скрытия сейчас зарегистрировано
+    bool recording_ = false;        // идёт запись нового сочетания, глобальные клавиши на это время сняты
+    bool widgetTab_ = false;        // элемент виджета забирает Tab, пока у него фокус
 
-    bool visible_ = false;
-    bool hiding_ = false; // fade-out in progress, the page will say when it is done
-    bool pageReady_ = false;
-    bool pendingShow_ = false;
-    bool shuttingDown_ = false;
+    bool visible_ = false; // окно показано, в том числе пока длится затухание
+    bool hiding_ = false;  // идёт затухание, страница сообщит, когда закончит
+    bool pageReady_ = false;   // страница прислала ready и готова принимать данные
+    bool pendingShow_ = false; // Show() вызвали до готовности страницы, покажем сразу после ready
+    bool shuttingDown_ = false; // защита от колбэков WebView2, пришедших после начала остановки
 
+    // Держим все три объекта: окружение создаёт контроллер, контроллер управляет размером и фокусом, webview принимает сообщения.
     ComPtr<ICoreWebView2Environment> environment_;
     ComPtr<ICoreWebView2Controller> controller_;
     ComPtr<ICoreWebView2> webview_;

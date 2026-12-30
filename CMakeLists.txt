@@ -53,7 +53,7 @@ add_custom_command(TARGET overwinlay POST_BUILD
   COMMENT "Copying WebView2 loader next to the exe"
 )
 
-# Runs on every build so edits under web/ show up without rebuilding the exe.
+# Запускается при каждой сборке, чтобы правки в web/ попадали к exe без пересборки.
 add_custom_target(web_assets ALL
   COMMAND ${CMAKE_COMMAND} -E copy_directory
     "${CMAKE_CURRENT_SOURCE_DIR}/web"

@@ -10,59 +10,60 @@
   <link rel="stylesheet" href="settings.css">
 </head>
 <body>
+  <!-- Слои листа: размытый снимок, затемнение и виджеты; панели и ghost лежат выше за счёт z-index в CSS. -->
   <img id="bg" alt="">
   <div id="veil"></div>
   <div id="widgets"></div>
   <div id="editor">
-    <section id="panel" aria-label="Widgets">
+    <section id="panel" aria-label="Виджеты">
       <header id="panel-head">
-        <span id="panel-title">Widgets</span>
+        <span id="panel-title">Виджеты</span>
         <span id="panel-count"></span>
       </header>
       <div id="panel-grid"></div>
       <div id="panel-empty" hidden>
-        <p>The widgets folder is empty.</p>
-        <p class="muted">Drop a folder with an <code>index.html</code> into it and it will show up here.</p>
+        <p>Папка с виджетами пуста.</p>
+        <p class="muted">Положите в неё папку с файлом <code>index.html</code>, и виджет появится в списке.</p>
       </div>
       <footer id="panel-foot">
         <div id="panel-actions">
-          <button id="btn-refresh" type="button" title="Rescan the widgets folder">Refresh</button>
-          <button id="btn-folder" type="button">Open widgets folder</button>
+          <button id="btn-refresh" type="button" title="Пересканировать папку с виджетами">Обновить</button>
+          <button id="btn-folder" type="button">Открыть папку виджетов</button>
         </div>
       </footer>
     </section>
   </div>
   <div id="settings">
-    <section id="settings-panel" aria-label="Settings">
+    <section id="settings-panel" aria-label="Настройки">
       <header id="settings-head">
-        <span id="settings-title">Settings</span>
+        <span id="settings-title">Настройки</span>
       </header>
       <div id="settings-body">
         <div class="setting-row">
           <div class="setting-label">
-            <span class="setting-name">Toggle shortcut</span>
-            <span class="setting-hint">Show or hide the overlay from anywhere</span>
+            <span class="setting-name">Сочетание клавиш</span>
+            <span class="setting-hint">Показывать и скрывать оверлей из любого окна</span>
           </div>
           <div class="setting-control hotkey-control">
             <span id="hotkey-display" class="hotkey"></span>
-            <button id="btn-hotkey" class="mini-btn" type="button">Change</button>
+            <button id="btn-hotkey" class="mini-btn" type="button">Изменить</button>
           </div>
         </div>
         <p id="hotkey-error" class="setting-error" hidden></p>
         <div class="setting-row">
           <div class="setting-label">
-            <span class="setting-name">Background blur</span>
-            <span class="setting-hint">How strongly the screen behind is blurred</span>
+            <span class="setting-name">Размытие фона</span>
+            <span class="setting-hint">Насколько сильно размывается экран за оверлеем</span>
           </div>
           <div class="setting-control slider-control">
-            <input id="blur-range" type="range" min="0" max="80" step="1" value="42" aria-label="Background blur">
+            <input id="blur-range" type="range" min="0" max="80" step="1" value="42" aria-label="Размытие фона">
             <span id="blur-value" class="setting-value">42</span>
           </div>
         </div>
         <div class="setting-row">
           <div class="setting-label">
-            <span class="setting-name">Launch at startup</span>
-            <span class="setting-hint">Start with Windows and stay in the tray</span>
+            <span class="setting-name">Запуск при входе</span>
+            <span class="setting-hint">Запускаться вместе с Windows и оставаться в трее</span>
           </div>
           <div class="setting-control">
             <label class="switch">
@@ -74,11 +75,12 @@
         <p id="autostart-error" class="setting-error" hidden></p>
       </div>
       <footer id="settings-foot">
-        <button id="btn-settings-done" type="button">Done</button>
+        <button id="btn-settings-done" type="button">Готово</button>
       </footer>
     </section>
   </div>
   <div id="ghost" hidden></div>
+  <!-- Порядок важен: editor.js и settings.js создают модули, bridge.js и app.js связывают их с хостом. -->
   <script src="editor.js"></script>
   <script src="settings.js"></script>
   <script src="bridge.js"></script>

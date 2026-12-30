@@ -1,12 +1,12 @@
 ; Copyright (c) 2026 Greg
-; Inno Setup script for Overwinlay.
-; Build the app first (cmake --build build), then compile this file with Inno Setup 6:
+; Скрипт Inno Setup для Overwinlay.
+; Сначала соберите программу (cmake --build build), затем скомпилируйте этот файл в Inno Setup 6:
 ;   ISCC.exe /DMyAppVersion=0.1.0 installer\overwinlay.iss
-; Result: dist\Overwinlay-0.1.0-setup.exe
-; /DMyAppVersion overrides the default version below and is used as is (the
-; installer shows exactly what you pass, e.g. 1.0).
-; /DMyAppVersionInfo is the numeric x.y.z value for the setup file's version
-; info; it defaults to MyAppVersion.
+; Результат: dist\Overwinlay-0.1.0-setup.exe
+; /DMyAppVersion задаёт версию ниже и подставляется как есть (установщик
+; покажет ровно то, что передали, например 1.0).
+; /DMyAppVersionInfo задаёт числовую версию x.y.z для сведений о файле
+; установщика; по умолчанию равна MyAppVersion.
 
 #define MyAppName "Overwinlay"
 #define MyAppExeName "overwinlay.exe"
@@ -26,14 +26,14 @@ AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppName}
 VersionInfoVersion={#MyAppVersionInfo}
-VersionInfoDescription=Overwinlay Setup
+VersionInfoDescription=Установка Overwinlay
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 DisableDirPage=no
-; The app keeps widgets, layout, and settings in the current user's %APPDATA% and
-; enables autostart through HKCU, so a per-user install avoids elevation and keeps
-; all user data in the same account. The user can still pick any folder.
+; Программа хранит виджеты, раскладку и настройки в %APPDATA% текущего пользователя и
+; включает автозапуск через HKCU, поэтому установка без прав администратора не требует
+; повышения прав и оставляет все данные в одной учётной записи. Папку можно выбрать любую.
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -46,46 +46,46 @@ Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 SetupLogging=yes
-; Local\Overwinlay.SingleInstance is created by main.cpp.
+; Мьютекс Local\Overwinlay.SingleInstance создаётся в main.cpp.
 AppMutex=Local\Overwinlay.SingleInstance
 CloseApplications=yes
 RestartApplications=no
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 
 [Tasks]
-Name: "autostart"; Description: "Start Overwinlay when I sign in"; GroupDescription: "Startup:"; Flags: unchecked
-Name: "startmenu"; Description: "Create a Start Menu shortcut"; GroupDescription: "Shortcuts:"
-Name: "desktop"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
+Name: "autostart"; Description: "Запускать Overwinlay при входе в систему"; GroupDescription: "Автозапуск:"; Flags: unchecked
+Name: "startmenu"; Description: "Создать ярлык в меню «Пуск»"; GroupDescription: "Ярлыки:"
+Name: "desktop"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Ярлыки:"; Flags: unchecked
 
 [Files]
 Source: "..\build\overwinlay.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\WebView2Loader.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\build\web\*"; DestDir: "{app}\web"; Flags: ignoreversion recursesubdirs createallsubdirs
-; samples\widgets next to the exe is used by SeedDefaultWidgets() if the user
-; later removes the widgets folder.
+; Папка samples\widgets рядом с exe нужна SeedDefaultWidgets(), если пользователь
+; позже удалит папку виджетов.
 Source: "..\build\samples\widgets\*"; DestDir: "{app}\samples\widgets"; Flags: ignoreversion recursesubdirs createallsubdirs
-; Sample widgets go into the user's AppData. Existing files are kept so upgrades
-; never overwrite edited widgets, and uninstall leaves user data in place.
+; Примеры виджетов копируются в %APPDATA% пользователя. Существующие файлы не трогаем,
+; чтобы обновление не затирало изменённые виджеты, а удаление программы оставляло данные на месте.
 Source: "..\build\samples\widgets\*"; DestDir: "{userappdata}\Overwinlay\widgets"; Flags: ignoreversion recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall
 
 [Icons]
-Name: "{group}\Overwinlay"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Comment: "Blurred widget overlay"; Tasks: startmenu
-Name: "{group}\Uninstall Overwinlay"; Filename: "{uninstallexe}"; Tasks: startmenu
-Name: "{userdesktop}\Overwinlay"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Comment: "Blurred widget overlay"; Tasks: desktop
+Name: "{group}\Overwinlay"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Comment: "Размытый оверлей с виджетами"; Tasks: startmenu
+Name: "{group}\Удалить Overwinlay"; Filename: "{uninstallexe}"; Tasks: startmenu
+Name: "{userdesktop}\Overwinlay"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Comment: "Размытый оверлей с виджетами"; Tasks: desktop
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Overwinlay"; ValueData: """{app}\{#MyAppExeName}"""; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Launch Overwinlay"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Запустить Overwinlay"; Flags: nowait postinstall skipifsilent
 
 [Code]
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  // The autostart entry may have been enabled from the app's settings after
-  // installation, so the [Registry] uninstall flag alone is not enough.
+  // Автозапуск могли включить в настройках программы уже после установки,
+  // поэтому флага uninsdeletevalue в [Registry] недостаточно.
   if CurUninstallStep = usUninstall then
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Overwinlay');
 end;

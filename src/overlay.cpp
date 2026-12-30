@@ -18,22 +18,26 @@
 
 namespace {
 
+// Виртуальные хосты дают странице и виджетам стабильные https-источники без сети:
+// на них держатся postMessage, localStorage и проверки origin в web/bridge.js.
 constexpr wchar_t kWindowClass[] = L"OverwinlayOverlay";
 constexpr wchar_t kVirtualHost[] = L"overwinlay.local";
 constexpr wchar_t kWidgetsHost[] = L"widgets.overwinlay.local";
 constexpr wchar_t kIndexUrl[] = L"https://overwinlay.local/index.html";
 constexpr wchar_t kLocalPrefix[] = L"https://overwinlay.local/";
 constexpr wchar_t kWidgetsPrefix[] = L"https://widgets.overwinlay.local/";
+// Страховочный таймер на случай, если страница не пришлёт hidden после затухания.
 constexpr UINT_PTR kHideTimerId = 1;
-// Slightly longer than the CSS fade-out, so the page normally reports back first.
+// Чуть дольше затухания в CSS, чтобы страница обычно успевала ответить первой.
 constexpr UINT kHideTimeoutMs = 340;
 
-// Minimal IUnknown implementation for single-method WebView2 callbacks.
+// Минимальная реализация IUnknown для одношаговых колбэков WebView2.
 template <class Interface>
 class ComCallback : public Interface {
 public:
     explicit ComCallback(const IID& iid) : iid_(iid) {}
 
+    // Отдаём только IUnknown и интерфейс конкретного колбэка: других интерфейсов у этой обёртки нет.
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void** ppv) override
     {
         if (!ppv)
@@ -57,6 +61,7 @@ public:
 
 private:
     IID iid_;
+    // Счётчик стартует с нашей ссылки: WebView2 добавляет свою при регистрации, а Release сразу после неё освобождает нашу.
     ULONG refs_ = 1;
 };
 
@@ -115,6 +120,7 @@ private:
     Overlay* owner_;
 };
 
+// Всплывающие окна и window.open не поддерживаются: любой такой запрос помечаем обработанным и ничего не открываем.
 class NewWindowRequested final : public ComCallback<ICoreWebView2NewWindowRequestedEventHandler> {
 public:
     explicit NewWindowRequested(Overlay*)
@@ -129,7 +135,7 @@ public:
     }
 };
 
-// Only the local page may ever be loaded, even if a file gets dropped onto the window.
+// Загружаться может только локальная страница, даже если на окно бросили файл.
 class NavigationStarting final : public ComCallback<ICoreWebView2NavigationStartingEventHandler> {
 public:
     explicit NavigationStarting(Overlay*)
@@ -141,7 +147,9 @@ public:
     {
         LPWSTR uri = nullptr;
         if (SUCCEEDED(args->get_Uri(&uri)) && uri) {
+            // Префикс сравниваем вместе с завершающим слэшем, чтобы похожий сторонний хост не прошёл проверку.
             const bool local = wcsncmp(uri, kLocalPrefix, wcslen(kLocalPrefix)) == 0;
+            // file:/// остаётся только для старой среды выполнения без виртуальных хостов.
             const bool fileFallback = wcsncmp(uri, L"file:///", 8) == 0;
             if (!local && !fileFallback)
                 args->put_Cancel(TRUE);
@@ -151,8 +159,8 @@ public:
     }
 };
 
-// Widget iframes may only navigate inside their own virtual host; links to the
-// web go through Overwinlay.openExternal() instead of replacing the widget.
+// iframe виджетов могут переходить только внутри своего виртуального хоста;
+// внешние ссылки открываются через Overwinlay.openExternal(), а не вместо виджета.
 class FrameNavigationStarting final : public ComCallback<ICoreWebView2NavigationStartingEventHandler> {
 public:
     explicit FrameNavigationStarting(Overlay*)
@@ -165,6 +173,7 @@ public:
         LPWSTR uri = nullptr;
         if (SUCCEEDED(args->get_Uri(&uri)) && uri) {
             const bool widgetHost = wcsncmp(uri, kWidgetsPrefix, wcslen(kWidgetsPrefix)) == 0;
+            // about:blank разрешён: его используют пустые iframe и некоторые загрузчики ресурсов.
             const bool blank = wcscmp(uri, L"about:blank") == 0;
             if (!widgetHost && !blank)
                 args->put_Cancel(TRUE);
@@ -174,10 +183,12 @@ public:
     }
 };
 
+// Проверки совпадают с isExternalHttpUrl в web/bridge.js: только http/https, длина до 2048 и никаких управляющих символов.
 bool IsExternalHttpUrl(const std::wstring& url)
 {
     if (url.size() < 8 || url.size() > 2048)
         return false;
+    // Первые восемь символов достаточно, чтобы отличить http:// от https:// и привести схему к нижнему регистру.
     std::wstring scheme = url.substr(0, 8);
     for (wchar_t& ch : scheme) {
         if (ch >= L'A' && ch <= L'Z')
@@ -185,6 +196,7 @@ bool IsExternalHttpUrl(const std::wstring& url)
     }
     if (scheme.rfind(L"http://", 0) != 0 && scheme.rfind(L"https://", 0) != 0)
         return false;
+    // Управляющие символы отсекаем, чтобы через строку нельзя было передать лишние параметры оболочке.
     for (const wchar_t ch : url) {
         if (ch < 0x20)
             return false;
@@ -192,6 +204,7 @@ bool IsExternalHttpUrl(const std::wstring& url)
     return true;
 }
 
+// Экранирование по правилам JSON для UTF-8: имена виджетов и подписи сочетаний могут содержать кавычки и переводы строк.
 std::string JsonQuote(const std::wstring& text)
 {
     const std::string utf8 = WideToUtf8(text);
@@ -223,6 +236,8 @@ std::string JsonQuote(const std::wstring& text)
     return out;
 }
 
+// Профиль WebView2 лежит в LOCALAPPDATA, а не в Program Files: туда пишутся кэш и localStorage,
+// и установка в пользовательскую папку не требует прав администратора.
 std::wstring UserDataDir()
 {
     wchar_t buffer[MAX_PATH] = {};
@@ -232,6 +247,7 @@ std::wstring UserDataDir()
     return base + L"\\Overwinlay\\WebView2";
 }
 
+// Подпись должна совпадать с именами клавиш в web/settings.js: одну и ту же клавишу C++ показывает в трее, а страница в настройках.
 std::wstring KeyName(UINT vk)
 {
     if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9'))
@@ -267,11 +283,13 @@ std::wstring KeyName(UINT vk)
     case VK_RIGHT: return L"Right";
     default: break;
     }
+    // Неизвестную клавишу показываем виртуальным кодом, чтобы в настройках не было пустой подписи.
     wchar_t buffer[16] = {};
     std::swprintf(buffer, 16, L"0x%02X", vk);
     return buffer;
 }
 
+// Порядок модификаторов фиксирован и не зависит от того, в каком порядке их нажали.
 std::wstring FormatHotkeyLabel(UINT mods, UINT vk)
 {
     std::wstring label;
@@ -287,6 +305,8 @@ bool ValidHotkey(UINT mods, UINT vk)
 {
     if ((mods & ~static_cast<UINT>(MOD_ALT | MOD_CONTROL | MOD_SHIFT | MOD_WIN)) != 0)
         return false;
+    // Требуем Ctrl, Alt или Win: голая клавиша или один Shift перехватывали бы обычный ввод во всех окнах.
+    // Та же маска 0x0B проверяется в web/settings.js и storage.cpp.
     if ((mods & (MOD_ALT | MOD_CONTROL | MOD_WIN)) == 0)
         return false;
     if (vk == 0 || vk >= 0x100)
@@ -296,6 +316,7 @@ bool ValidHotkey(UINT mods, UINT vk)
     case VK_CONTROL: case VK_LCONTROL: case VK_RCONTROL:
     case VK_MENU: case VK_LMENU: case VK_RMENU:
     case VK_LWIN: case VK_RWIN:
+    // Esc уже закрывает оверлей и панели, назначать его на показ нельзя.
     case VK_ESCAPE:
         return false;
     default:
@@ -335,6 +356,8 @@ bool Overlay::Create(HINSTANCE instance, HWND notifyWindow, std::wstring webRoot
     if (!RegisterClassExW(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
         return false;
 
+    // WS_EX_TOOLWINDOW убирает окно из панели задач и Alt+Tab, WS_POPUP не даёт рамку и заголовок.
+    // Фон класса совпадает с фоном страницы, чтобы при изменении размера не мелькал белый цвет.
     hwnd_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kWindowClass, L"Overwinlay",
                             WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, instance, this);
     if (!hwnd_)
@@ -347,6 +370,7 @@ bool Overlay::Create(HINSTANCE instance, HWND notifyWindow, std::wstring webRoot
 void Overlay::RegisterInitialHotkey()
 {
     settings_ = ReadSettings();
+    // MOD_NOREPEAT отсекает автоповтор: удержание сочетания не должно дёргать оверлей туда-сюда.
     const auto tryRegister = [this](UINT mods, UINT key) {
         return RegisterHotKey(notify_, kHotkeyToggle, mods | MOD_NOREPEAT, key) != FALSE;
     };
@@ -358,7 +382,8 @@ void Overlay::RegisterInitialHotkey()
         return;
     }
 
-    // Saved shortcut is busy (another app took it): fall back to the defaults.
+    // Сохранённое сочетание занято другим приложением, переходим к значениям по умолчанию.
+    // Выбранный запасной вариант не сохраняем: при следующем запуске снова попробуем пользовательский, вдруг он освободился.
     struct Choice {
         UINT mods;
         UINT key;
@@ -377,8 +402,8 @@ void Overlay::RegisterInitialHotkey()
     }
 
     MessageBoxW(nullptr,
-                L"Could not register a global hotkey: all fallback combinations are taken.\n"
-                L"You can still open the overlay from the tray icon.",
+                L"Не удалось зарегистрировать глобальное сочетание клавиш: все запасные варианты заняты.\n"
+                L"Оверлей по-прежнему можно открыть из значка в трее.",
                 L"Overwinlay", MB_ICONWARNING | MB_OK);
 }
 
@@ -392,11 +417,12 @@ bool Overlay::ApplyToggleHotkey(UINT mods, UINT key)
         toggleRegistered_ = false;
     }
     if (!RegisterHotKey(notify_, kHotkeyToggle, mods | MOD_NOREPEAT, key)) {
-        // Keep the old shortcut working, whether recording suspended it or not.
+        // Возвращаем старое сочетание, снимала ли его запись или нет.
         toggleRegistered_ = RegisterHotKey(notify_, kHotkeyToggle, oldMods | MOD_NOREPEAT, oldKey) != FALSE;
         return false;
     }
 
+    // Сочетание попадает в settings.json только после успешной регистрации, иначе после перезапуска оно снова оказалось бы занятым.
     toggleRegistered_ = true;
     settings_.hotkeyMods = static_cast<int>(mods);
     settings_.hotkeyKey = static_cast<int>(key);
@@ -407,10 +433,11 @@ bool Overlay::ApplyToggleHotkey(UINT mods, UINT key)
     return true;
 }
 
+// Esc, Tab и Ctrl+, регистрируются только на время показа: в скрытом оверлее они не должны перехватывать ввод в других программах.
 void Overlay::RegisterVisibleHotkeys()
 {
     RegisterHotKey(notify_, kHotkeyEscape, MOD_NOREPEAT, VK_ESCAPE);
-    // Tab belongs to the focused widget control while one is being used.
+    // Пока используется элемент виджета в фокусе, Tab принадлежит ему.
     if (!widgetTab_)
         RegisterHotKey(notify_, kHotkeyTab, MOD_NOREPEAT, VK_TAB);
     RegisterHotKey(notify_, kHotkeySettings, MOD_CONTROL | MOD_NOREPEAT, VK_OEM_COMMA);
@@ -419,6 +446,7 @@ void Overlay::RegisterVisibleHotkeys()
 void Overlay::SetWidgetTab(bool on)
 {
     widgetTab_ = on;
+    // Пока оверлей скрыт или идёт запись сочетания, глобальный Tab и так снят, трогать его не нужно.
     if (!visible_ || hiding_ || recording_)
         return;
     if (on)
@@ -439,8 +467,9 @@ void Overlay::StartHotkeyRecording()
     if (recording_)
         return;
     recording_ = true;
-    // Release everything so the page can see the combination being pressed,
-    // including Esc / Tab / Ctrl+, which would otherwise be swallowed here.
+    // Снимаем все сочетания, чтобы страница увидела нажимаемую комбинацию,
+    // включая Esc / Tab / Ctrl+, которые иначе перехватились бы здесь.
+    // Пока идёт запись, WM_HOTKEY не приходят, поэтому нажатия доходят до страницы обычными keydown.
     if (toggleRegistered_) {
         UnregisterHotKey(notify_, kHotkeyToggle);
         toggleRegistered_ = false;
@@ -453,6 +482,7 @@ void Overlay::CancelHotkeyRecording()
     if (!recording_)
         return;
     recording_ = false;
+    // Если старое сочетание не зарегистрировано (например, его заняли), пробуем вернуть его ещё раз.
     if (!toggleRegistered_) {
         toggleRegistered_ = RegisterHotKey(notify_, kHotkeyToggle,
                                            static_cast<UINT>(settings_.hotkeyMods) | MOD_NOREPEAT,
@@ -464,17 +494,20 @@ void Overlay::CancelHotkeyRecording()
 
 void Overlay::SetBlur(int blur)
 {
+    // Ограничение 0..80 продублировано в settings.js и storage.cpp, чтобы испорченный settings.json не сломал CSS.
     if (blur < 0)
         blur = 0;
     if (blur > 80)
         blur = 80;
     settings_.blur = blur;
+    // Страница присылает set-blur только на отпускание ползунка, поэтому запись в диск не идёт на каждое движение.
     WriteSettings(settings_);
 }
 
 void Overlay::SetAutostart(bool enabled)
 {
     const bool ok = SetAutostartEnabled(enabled);
+    // Возвращаем фактическое состояние реестра, а не запрошенное: если запись не удалась, переключатель вернётся в реальное положение.
     const bool actual = IsAutostartEnabled();
     if (webview_) {
         std::wstring json = L"{\"type\":\"autostart\",\"ok\":";
@@ -488,22 +521,25 @@ void Overlay::SetAutostart(bool enabled)
 
 bool Overlay::StartWebView()
 {
+    // Загрузчик берём строго рядом с exe, чтобы не зависеть от PATH и случайной версии в системе.
     const std::wstring loaderPath = ModuleDir() + L"\\WebView2Loader.dll";
     HMODULE loader = LoadLibraryW(loaderPath.c_str());
     if (!loader) {
-        ReportError(L"Could not load WebView2Loader.dll.\n"
-                    L"Place it next to overwinlay.exe.");
+        ReportError(L"Не удалось загрузить WebView2Loader.dll.\n"
+                    L"Положите её рядом с overwinlay.exe.");
         return false;
     }
 
+    // Функцию ищем по имени: DLL от старой версии SDK может не экспортировать её, и тогда мы покажем понятную ошибку.
     auto createEnvironment =
         reinterpret_cast<decltype(&CreateCoreWebView2EnvironmentWithOptions)>(
             GetProcAddress(loader, "CreateCoreWebView2EnvironmentWithOptions"));
     if (!createEnvironment) {
-        ReportError(L"WebView2Loader.dll is corrupted or too old.");
+        ReportError(L"Файл WebView2Loader.dll повреждён или слишком старый.");
         return false;
     }
 
+    // Папку профиля создаём заранее: WebView2 не всегда создаёт вложенные каталоги сам.
     userDataDir_ = UserDataDir();
     SHCreateDirectoryExW(nullptr, userDataDir_.c_str(), nullptr);
 
@@ -511,7 +547,7 @@ bool Overlay::StartWebView()
     const HRESULT hr = createEnvironment(nullptr, userDataDir_.c_str(), nullptr, handler);
     handler->Release();
     if (FAILED(hr)) {
-        ReportError(L"WebView2 failed to start. Make sure the WebView2 Runtime is installed.");
+        ReportError(L"WebView2 не запустился. Проверьте, что установлена среда выполнения WebView2.");
         return false;
     }
     return true;
@@ -519,11 +555,12 @@ bool Overlay::StartWebView()
 
 void Overlay::OnEnvironmentReady(HRESULT hr, ICoreWebView2Environment* env)
 {
+    // Колбэк может прийти уже после Shutdown: молча выходим, чтобы не трогать уничтоженные объекты.
     if (shuttingDown_)
         return;
     if (FAILED(hr) || !env) {
-        ReportError(L"Could not create the WebView2 environment.\n"
-                    L"Make sure the WebView2 Runtime is installed.");
+        ReportError(L"Не удалось создать окружение WebView2.\n"
+                    L"Проверьте, что установлена среда выполнения WebView2.");
         return;
     }
 
@@ -532,7 +569,7 @@ void Overlay::OnEnvironmentReady(HRESULT hr, ICoreWebView2Environment* env)
     const HRESULT result = environment_->CreateCoreWebView2Controller(hwnd_, handler);
     handler->Release();
     if (FAILED(result))
-        ReportError(L"WebView2 could not create the window view.");
+        ReportError(L"WebView2 не удалось создать окно просмотра.");
 }
 
 void Overlay::OnControllerReady(HRESULT hr, ICoreWebView2Controller* controller)
@@ -540,17 +577,18 @@ void Overlay::OnControllerReady(HRESULT hr, ICoreWebView2Controller* controller)
     if (shuttingDown_)
         return;
     if (FAILED(hr) || !controller) {
-        ReportError(L"WebView2 could not create the window view.");
+        ReportError(L"WebView2 не удалось создать окно просмотра.");
         return;
     }
 
     controller_ = controller;
     controller_->put_IsVisible(TRUE);
+    // Контроллер создаётся размером 1x1 из Create(); сразу растягиваем его на клиентскую область, чтобы не ждать WM_SIZE.
     RECT rc{};
     GetClientRect(hwnd_, &rc);
     controller_->put_Bounds(rc);
 
-    // Dark background instead of the default white one while the page is loading.
+    // Тёмный фон вместо белого по умолчанию, пока загружается страница.
     ComPtr<ICoreWebView2Controller2> controller2;
     if (SUCCEEDED(controller_->QueryInterface(IID_ICoreWebView2Controller2,
                                               reinterpret_cast<void**>(controller2.Put())))) {
@@ -565,6 +603,7 @@ void Overlay::OnControllerReady(HRESULT hr, ICoreWebView2Controller* controller)
 
 void Overlay::ConfigureWebView()
 {
+    // Отключаем всё, что превращает оверлей в браузер: контекстное меню, DevTools, статусную строку, масштаб и alert/confirm/prompt.
     ComPtr<ICoreWebView2Settings> settings;
     if (SUCCEEDED(webview_->get_Settings(settings.Put())) && settings) {
         settings->put_AreDefaultContextMenusEnabled(FALSE);
@@ -573,12 +612,14 @@ void Overlay::ConfigureWebView()
         settings->put_IsZoomControlEnabled(FALSE);
         settings->put_AreDefaultScriptDialogsEnabled(FALSE);
 
+        // Settings3 есть только в более новом Runtime: на старом просто пропускаем отключение горячих клавиш браузера.
         ComPtr<ICoreWebView2Settings3> settings3;
         if (SUCCEEDED(settings->QueryInterface(IID_ICoreWebView2Settings3,
                                                reinterpret_cast<void**>(settings3.Put()))))
             settings3->put_AreBrowserAcceleratorKeysEnabled(FALSE);
     }
 
+    // Обработчики создаём в куче: WebView2 хранит COM-ссылку на каждый, а Release после регистрации освобождает только нашу.
     EventRegistrationToken token{};
     auto* messages = new WebMessageReceived(this);
     webview_->add_WebMessageReceived(messages, &token);
@@ -599,6 +640,7 @@ void Overlay::ConfigureWebView()
 
 void Overlay::NavigateToPage()
 {
+    // ICoreWebView2_3 умеет отдавать локальные папки как https-хосты: так страница и виджеты получают нормальные origin.
     ComPtr<ICoreWebView2_3> webview3;
     if (SUCCEEDED(webview_->QueryInterface(IID_ICoreWebView2_3,
                                            reinterpret_cast<void**>(webview3.Put())))) {
@@ -610,7 +652,8 @@ void Overlay::NavigateToPage()
         return;
     }
 
-    // Old runtime without virtual hosts: load the page straight from disk.
+    // Старая среда выполнения без виртуальных хостов: грузим страницу прямо с диска.
+    // В file URL нужны прямые слэши и закодированные пробелы, иначе Navigate не найдёт файл.
     std::wstring url = L"file:///";
     for (wchar_t ch : webRoot_) {
         if (ch == L'\\')
@@ -624,13 +667,17 @@ void Overlay::NavigateToPage()
     webview_->Navigate(url.c_str());
 }
 
+// Строковый протокол со страницей: команды приходят короткими именами, данные уходят обратно с префиксами layout:, widgets:, settings:.
+// Формат намеренно простой, чтобы не тащить JSON-библиотеку в C++; менять имена нужно синхронно с web/app.js.
 void Overlay::OnWebMessage(const std::wstring& message)
 {
     if (message == L"ready") {
         pageReady_ = true;
+        // Сначала отдаём данные: страница не должна успеть показать лист с пустой раскладкой и настройками по умолчанию.
         SendLayout();
         SendWidgets();
         SendSettings();
+        // Если сочетание нажали до готовности страницы, показываем сразу после ответа ready.
         if (pendingShow_) {
             pendingShow_ = false;
             Show();
@@ -638,16 +685,17 @@ void Overlay::OnWebMessage(const std::wstring& message)
     } else if (message == L"close") {
         Hide();
     } else if (message == L"hidden") {
+        // Страница сообщает, что переход прозрачности закончен; таймер в Hide() остаётся страховкой.
         if (hiding_)
             FinishHide();
     } else if (message == L"scan-widgets") {
         SendWidgets();
     } else if (message == L"edit-toggle") {
-        // Fallback for when the global Tab hotkey could not be registered.
+        // Запасной вариант, если глобальное сочетание с Tab не зарегистрировалось.
         if (webview_ && visible_ && !hiding_)
             webview_->PostWebMessageAsJson(L"{\"type\":\"edit-toggle\"}");
     } else if (message == L"settings-toggle") {
-        // Fallback for when the global Ctrl+, hotkey could not be registered.
+        // Запасной вариант, если глобальное сочетание Ctrl+, не зарегистрировалось.
         if (webview_ && visible_ && !hiding_)
             webview_->PostWebMessageAsJson(L"{\"type\":\"settings-toggle\"}");
     } else if (message == L"open-widgets-folder") {
@@ -657,23 +705,26 @@ void Overlay::OnWebMessage(const std::wstring& message)
     } else if (message == L"hotkey-record-cancel") {
         CancelHotkeyRecording();
     } else if (message.rfind(L"save-layout:", 0) == 0) {
+        // JSON уже проверен и собран страницей; C++ сохраняет строку как есть.
         WriteLayout(WideToUtf8(message.substr(12)));
     } else if (message.rfind(L"open-url:", 0) == 0) {
         const std::wstring url = message.substr(9);
+        // Проверяем URL ещё раз на стороне C++: страница могла быть изменена, а ShellExecute выполняет любой протокол.
         if (IsExternalHttpUrl(url)) {
             ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-            // The overlay is topmost, so step aside and let the browser be seen.
+            // Оверлей всегда поверх окон, поэтому прячемся, чтобы было видно браузер.
             Hide();
         }
     } else if (message.rfind(L"widget-tab:", 0) == 0) {
         SetWidgetTab(message.c_str()[11] == L'1');
     } else if (message.rfind(L"set-hotkey:", 0) == 0) {
-        // set-hotkey:<mods>:<vk>
+        // Формат сообщения: set-hotkey:<mods>:<vk>
+        // Страница уже проверила комбинацию, но C++ проверяет снова: RegisterHotKey принимает не любую клавишу и не любые биты.
         unsigned mods = 0;
         unsigned key = 0;
         if (std::swscanf(message.c_str() + 11, L"%u:%u", &mods, &key) == 2 && ValidHotkey(mods, key)) {
             const bool ok = ApplyToggleHotkey(mods, key);
-            CancelHotkeyRecording(); // brings Esc / Tab / Ctrl+, back (and the old shortcut on failure)
+            CancelHotkeyRecording(); // возвращает Esc / Tab / Ctrl+, и старое сочетание при ошибке
             if (webview_) {
                 const std::wstring label =
                     Utf8ToWide(JsonQuote(FormatHotkeyLabel(static_cast<UINT>(settings_.hotkeyMods),
@@ -691,6 +742,7 @@ void Overlay::OnWebMessage(const std::wstring& message)
                 L"{\"type\":\"hotkey\",\"ok\":false,\"label\":\"\"}");
         }
     } else if (message.rfind(L"set-blur:", 0) == 0) {
+        // wcstol на мусоре вернёт 0, а SetBlur всё равно ограничит значение диапазоном.
         SetBlur(static_cast<int>(wcstol(message.c_str() + 9, nullptr, 10)));
     } else if (message.rfind(L"set-autostart:", 0) == 0) {
         SetAutostart(message.c_str()[14] == L'1');
@@ -701,6 +753,7 @@ void Overlay::SendLayout()
 {
     if (!webview_)
         return;
+    // Если layout.json ещё нет, уходит пустая строка, и страница начинает с пустого листа.
     const std::wstring message = L"layout:" + Utf8ToWide(ReadLayout());
     webview_->PostWebMessageAsString(message.c_str());
 }
@@ -710,7 +763,7 @@ void Overlay::SendWidgets()
     if (!webview_)
         return;
 
-    // Re-mapped on every scan so a lost %APPDATA% folder or a wiped cache still resolves.
+    // Привязываем заново при каждом сканировании, чтобы всё работало даже после потери папки %APPDATA% или очистки кэша.
     ComPtr<ICoreWebView2_3> webview3;
     if (SUCCEEDED(webview_->QueryInterface(IID_ICoreWebView2_3,
                                            reinterpret_cast<void**>(webview3.Put())))) {
@@ -718,6 +771,7 @@ void Overlay::SendWidgets()
             kWidgetsHost, WidgetsDir().c_str(), COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_ALLOW);
     }
 
+    // JSON собираем вручную, чтобы не тянуть библиотеку; JsonQuote экранирует только то, что требует формат.
     std::string json = "[";
     bool first = true;
     for (const WidgetInfo& widget : ScanWidgets()) {
@@ -744,6 +798,7 @@ void Overlay::SendSettings()
 {
     if (!webview_)
         return;
+    // Автозапуск читаем из реестра при каждой отправке, поэтому настройки не расходятся с системой.
     const std::wstring label = Utf8ToWide(JsonQuote(FormatHotkeyLabel(
         static_cast<UINT>(settings_.hotkeyMods), static_cast<UINT>(settings_.hotkeyKey))));
 
@@ -768,6 +823,7 @@ void Overlay::SendFrame(const BlurFrame& frame)
     if (!webview_ || frame.base64.empty())
         return;
 
+    // Кадр уходит готовым объектом через PostWebMessageAsJson, поэтому странице не нужен лишний JSON.parse.
     std::string json;
     json.reserve(frame.base64.size() + 96);
     json += "{\"type\":\"frame\",\"width\":";
@@ -778,7 +834,7 @@ void Overlay::SendFrame(const BlurFrame& frame)
     json += frame.base64;
     json += "\"}";
 
-    // The payload is pure ASCII (base64 + JSON punctuation), so a byte-wise widen is safe.
+    // Данные состоят только из ASCII (base64 и знаки JSON), поэтому посимвольное расширение байтов безопасно.
     const std::wstring wide(json.begin(), json.end());
     webview_->PostWebMessageAsJson(wide.c_str());
 }
@@ -788,6 +844,7 @@ void Overlay::Show()
     if (!hwnd_ || shuttingDown_)
         return;
     if (!pageReady_) {
+        // Страница ещё грузится: запоминаем показ, обработчик ready вызовет Show() повторно.
         pendingShow_ = true;
         return;
     }
@@ -795,11 +852,12 @@ void Overlay::Show()
         return;
 
     if (hiding_) {
-        // Hotkey pressed again while the fade-out was still running: bring it back.
+        // Сочетание нажали снова, пока шло затухание: возвращаем оверлей и снимаем страховочный таймер.
         KillTimer(hwnd_, kHideTimerId);
         hiding_ = false;
     }
 
+    // Оверлей занимает весь монитор под курсором: на нескольких экранах он открывается там, где сейчас работает пользователь.
     POINT cursor{};
     GetCursorPos(&cursor);
     HMONITOR monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
@@ -811,13 +869,16 @@ void Overlay::Show()
 
     const BlurFrame frame = CaptureScreenForBlur(area);
 
+    // Кадр отправляем до показа окна, чтобы не мелькал тёмный фон без обоев.
     SetWindowPos(hwnd_, HWND_TOPMOST, area.left, area.top, area.right - area.left,
                  area.bottom - area.top, SWP_SHOWWINDOW);
     SendFrame(frame);
     visible_ = true;
     widgetTab_ = false;
+    // Забираем фокус, чтобы Esc и Tab работали сразу, без клика по оверлею.
     SetForegroundWindow(hwnd_);
     RegisterVisibleHotkeys();
+    // Фокус внутрь WebView2 нужен, чтобы страница получала клавиатуру, включая Tab внутри виджетов.
     if (controller_)
         controller_->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
 }
@@ -827,11 +888,12 @@ void Overlay::Hide()
     if (!hwnd_ || !visible_ || hiding_)
         return;
     if (!pageReady_ || !webview_) {
+        // Страница ещё не готова, анимации нет: прячем окно сразу.
         FinishHide();
         return;
     }
 
-    // Let the page fade the sheet out, then FinishHide() puts the window away.
+    // Даём странице погасить лист, затем FinishHide() убирает окно.
     hiding_ = true;
     webview_->PostWebMessageAsJson(L"{\"type\":\"hide\"}");
     SetTimer(hwnd_, kHideTimerId, kHideTimeoutMs, nullptr);
@@ -841,6 +903,7 @@ void Overlay::FinishHide()
 {
     if (!hwnd_)
         return;
+    // Повторный вызов безопасен: второй hidden или сработавший таймер уже ничего не изменят.
     KillTimer(hwnd_, kHideTimerId);
     hiding_ = false;
     widgetTab_ = false;
@@ -866,7 +929,7 @@ void Overlay::OnHotkey(int id)
     } else if (id == kHotkeyEscape) {
         Hide();
     } else if ((id == kHotkeyTab || id == kHotkeySettings) && webview_ && visible_ && !hiding_) {
-        // The page decides what a panel shortcut does while the other one is open.
+        // Страница сама решает, что делать с сочетанием панели, пока открыта другая.
         webview_->PostWebMessageAsJson(id == kHotkeyTab ? L"{\"type\":\"edit-toggle\"}"
                                                         : L"{\"type\":\"settings-toggle\"}");
     }
@@ -878,6 +941,7 @@ void Overlay::Shutdown()
         return;
     shuttingDown_ = true;
 
+    // Сначала снимаем сочетания и отпускаем WebView2, только потом уничтожаем окно: колбэки не должны прийти в мёртвый объект.
     UnregisterHotKey(notify_, kHotkeyToggle);
     UnregisterVisibleHotkeys();
     webview_.Reset();
@@ -897,6 +961,7 @@ void Overlay::Shutdown()
 
 LRESULT CALLBACK Overlay::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    // Указатель на объект храним в GWLP_USERDATA: обычный WNDPROC не может быть нестатическим методом класса.
     Overlay* self = nullptr;
     if (msg == WM_NCCREATE) {
         auto* create = reinterpret_cast<CREATESTRUCTW*>(lp);
@@ -915,6 +980,7 @@ LRESULT Overlay::HandleMessage(UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
     case WM_SIZE:
+        // Растягиваем WebView2 на всю клиентскую область, иначе после показа он останется размером 1x1.
         if (controller_) {
             RECT rc{};
             GetClientRect(hwnd_, &rc);
@@ -922,6 +988,7 @@ LRESULT Overlay::HandleMessage(UINT msg, WPARAM wp, LPARAM lp)
         }
         return 0;
     case WM_CLOSE:
+        // Alt+F4 или закрытие окна извне прячет оверлей, а не завершает программу.
         Hide();
         return 0;
     case WM_TIMER:
@@ -931,6 +998,7 @@ LRESULT Overlay::HandleMessage(UINT msg, WPARAM wp, LPARAM lp)
         }
         break;
     case WM_KEYDOWN:
+        // Esc ловим и на уровне окна: так он работает, даже если фокус не попал внутрь WebView2.
         if (wp == VK_ESCAPE) {
             Hide();
             return 0;

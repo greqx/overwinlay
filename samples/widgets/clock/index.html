@@ -1,10 +1,10 @@
 <!-- Copyright (c) 2026 Greg -->
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Clock</title>
+  <title>Часы</title>
   <style>
     :root {
       color-scheme: dark;
@@ -61,7 +61,7 @@
   <script>
     const timeEl = document.getElementById('time');
     const dateEl = document.getElementById('date');
-    const dateFormat = new Intl.DateTimeFormat('en-US', {
+    const dateFormat = new Intl.DateTimeFormat('ru-RU', {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -73,6 +73,7 @@
 
     function render() {
       const now = new Date();
+      // Проверяем текст перед записью: минута меняется раз в 60 секунд, а таймер срабатывает каждую секунду.
       const time = two(now.getHours()) + ':' + two(now.getMinutes());
       if (timeEl.textContent !== time) timeEl.textContent = time;
 
@@ -82,6 +83,7 @@
     }
 
     render();
+    // Секунда запаса нужна, чтобы время обновилось сразу после смены минуты, а не ждало следующего тика.
     setInterval(render, 1000);
   </script>
 </body>
